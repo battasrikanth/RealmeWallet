@@ -1,0 +1,62 @@
+name: Build Realme Wallet Android 14 APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Accept Android SDK Licenses & Install Android 14 (API 34)
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Install Dependencies & Build Web Bundle
+        run: |
+          npm install
+          npm run build
+
+      - name: Initialize Capacitor Android Project & Sync
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Inject Native Android 14 Security, Share Receiver, PDF Renderer & 1x1 Widget
+        run: python3 inject_native.py
+
+      - name: Compile Debug APK via Gradle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Prepare RealmeWallet.apk
+        run: |
+          mkdir -p release_output
+          cp android/app/build/outputs/apk/debug/app-debug.apk release_output/RealmeWallet.apk
+
+      - name: Upload Realme Wallet Android 14 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RealmeWallet-Android14-APK
+          path: release_output/RealmeWallet.apk
+          retention-days: 30
+          
