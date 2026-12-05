@@ -1,0 +1,75 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #root {
+    min-height: 100%;
+    background-color: #0B0D14;
+    color: #F1F5F9;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  input, textarea, select {
+    user-select: text;
+  }
+}
+
+@layer utilities {
+  .perspective-1200 {
+    perspective: 1200px;
+  }
+
+  .preserve-3d {
+    transform-style: preserve-3d;
+  }
+
+  .backface-hidden {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .rotate-y-180 {
+    transform: rotateY(180deg);
+  }
+
+  .glass-oled {
+    background: linear-gradient(145deg, rgba(24, 28, 44, 0.88), rgba(15, 18, 30, 0.94));
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+
+  .frosted-dock {
+    background: linear-gradient(180deg, rgba(28, 33, 52, 0.82), rgba(16, 19, 31, 0.94));
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  }
+
+  .glow-plus {
+    background: linear-gradient(145deg, #7C3AED, #4F46E5);
+    box-shadow: 0 0 24px rgba(124, 58, 237, 0.6), 0 8px 18px rgba(0, 0, 0, 0.55);
+  }
+
+  .card-sheen {
+    background: linear-gradient(125deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.03) 38%, rgba(255, 255, 255, 0) 60%);
+  }
+
+  .safe-top {
+    padding-top: max(env(safe-area-inset-top), 14px);
+  }
+
+  .safe-bottom {
+    padding-bottom: max(env(safe-area-inset-bottom), 14px);
+  }
+}
+
+::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  background: transparent;
+}
