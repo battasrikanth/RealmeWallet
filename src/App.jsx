@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
@@ -54,6 +54,10 @@ export default function App() {
   const [addOpen, setAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState('');
+
+  // Tracks when Android's Media/File Picker is open so auto-lock doesn't unmount the form
+  const pickerActiveRef = useRef(false);
+  const suppressLockUntilRef = useRef(0);
 
   const showToast = useCallback((msg) => {
     setToast(msg);
@@ -141,7 +145,23 @@ export default function App() {
     };
   }, [refreshData, ingestSharedPayload]);
 
-  // Listen for warm-launch Share Sheet intents & auto-lock when backgrounded
+  // Detect any file/photo picker click BEFORE Android launches the Media Picker Activity
+  useEffect(() => {
+    const onCaptureClick = (e) => {
+      const el = e.target;
+      if (!el || typeof el.closest !== 'function') return;
+      const isFileInput = el.tagName === 'INPUT' && el.type === 'file';
+      const labelHasFile = Boolean(el.closest('label')?.querySelector('input[type="file"]'));
+      if (isFileInput || labelHasFile) {
+        pickerActiveRef.current = true;
+        suppressLockUntilRef.current = Date.now() + 180000; // 3-minute grace while picking
+      }
+    };
+    document.addEventListener('click', onCaptureClick, true);
+    return () => document.removeEventListener('click', onCaptureClick, true);
+  }, []);
+
+  // Listen for warm-launch Share Sheet intents & smart auto-lock when backgrounded
   useEffect(() => {
     let shareListener;
     let stateListener;
@@ -154,19 +174,31 @@ export default function App() {
       });
 
       CapApp.addListener('appStateChange', ({ isActive }) => {
+        const pickerOpen =
+          pickerActiveRef.current && Date.now() < suppressLockUntilRef.current;
+
         if (!isActive) {
-          // Lock vault when leaving app
+          // Do NOT lock or unmount forms while Android's Media/File Picker is open
+          if (pickerOpen) return;
           setUnlocked(false);
           setSelectedCard(null);
           setSettingsOpen(false);
         } else {
-          // On return: if active QR exists -> jump straight to QR (no PIN), else require PIN
+          if (pickerOpen) {
+            // Returning from Media/File Picker: keep vault unlocked so file selection completes
+            setTimeout(() => {
+              pickerActiveRef.current = false;
+              suppressLockUntilRef.current = 0;
+            }, 1200);
+            return;
+          }
+          // Normal return: if active QR exists -> jump straight to QR (no PIN), else require PIN
           getAllActiveQrs().then((qrs) => {
             setActiveQrs(qrs);
             if (qrs.length > 0) {
               setView('qr');
             } else {
-              setView((prev) => (prev === 'change-pin' ? 'pin' : 'pin'));
+              setView('pin');
             }
           });
         }
@@ -177,7 +209,9 @@ export default function App() {
 
     const onVisChange = () => {
       if (document.hidden && !Capacitor.isNativePlatform()) {
-        setUnlocked(false);
+        const pickerOpen =
+          pickerActiveRef.current && Date.now() < suppressLockUntilRef.current;
+        if (!pickerOpen) setUnlocked(false);
       }
     };
     document.addEventListener('visibilitychange', onVisChange);
@@ -518,6 +552,7 @@ export default function App() {
         </div>
       </div>
 
+      
       {/* Modals */}
       <AnimatePresence>
         {selectedCard && (
